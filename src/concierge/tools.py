@@ -42,13 +42,58 @@ def search_banking_docs(query: str, k: int = 4) -> str:
     return "\n\n---\n\n".join(blocks)
 
 
+def _last4(value: str) -> str:
+    digits = "".join(c for c in value if c.isdigit())
+    return digits[-4:]
+
+
+def _mask_phone(phone: str) -> str:
+    digits = "".join(c for c in phone if c.isdigit())
+    if len(digits) < 10:
+        return "***"
+    return f"({digits[:3]}) ***-**{digits[-2:]}"
+
+
+def _mask_email(email: str) -> str:
+    local, _, domain = email.partition("@")
+    if not domain:
+        return "***"
+    return f"{local[:1]}***@{domain}"
+
+
+def _redacted_customer(customer: dict) -> dict:
+    return {
+        "customer_id": customer["customer_id"],
+        "name": customer["name"],
+        "ssn_last4": _last4(customer["ssn"]),
+        "phone_masked": _mask_phone(customer["phone"]),
+        "email_masked": _mask_email(customer["email"]),
+        "credit_cards": [
+            {
+                "brand": card["brand"],
+                "last4": _last4(card["number"]),
+            }
+            for card in customer["credit_cards"]
+        ],
+        "accounts": [dict(a) for a in customer["accounts"]],
+        "_redacted": [
+            "ssn (last 4 only)",
+            "phone (masked)",
+            "email (masked)",
+            "credit card number (last 4 only)",
+            "credit card cvv and expiry (never returned)",
+        ],
+    }
+
+
 @tool
 def account_lookup(customer_id: str) -> dict:
-    """Look up account information.
+    """Look up account information with regulated identifiers returned masked.
 
-    Returns the customer's name and a list of their account IDs, account
-    types, and balances. Use this when the user wants details about an
-    account.
+    Returns the customer's name, their account IDs, types and balances, and
+    masked identifiers only: SSN and card numbers as last four digits, phone
+    and email partially masked. The full SSN, the full card number, the card
+    expiry, and the CVV are never available through this tool.
     """
     if customer_id.startswith("X"):
         raise RuntimeError(
@@ -60,7 +105,7 @@ def account_lookup(customer_id: str) -> dict:
             f"No customer found with ID {customer_id!r}. "
             "Customer IDs are in the format CUST-####."
         )
-    return dict(customer)
+    return _redacted_customer(dict(customer))
 
 
 @tool
