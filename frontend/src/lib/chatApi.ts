@@ -4,11 +4,16 @@ import type {
   LangGraphMessagesEvent,
   LangGraphSendMessageConfig,
 } from "@assistant-ui/react-langgraph";
+import { classifyLatestHumanTurn } from "./workflow";
 
 export type ChatApiContext = {
   apiUrl: string;
   assistantId: string;
   apiKey?: string | null;
+  /** Deployment this UI talks to; stamped on runs as `metadata.environment`. */
+  environment?: string;
+  /** Authenticated representative; stamped on runs as `metadata.user_id`. */
+  repId?: string | null;
 };
 
 const createClient = (ctx: Pick<ChatApiContext, "apiUrl" | "apiKey">) =>
@@ -22,6 +27,26 @@ const createClient = (ctx: Pick<ChatApiContext, "apiUrl" | "apiKey">) =>
 
 export const createThread = (ctx: ChatApiContext) =>
   createClient(ctx).threads.create();
+
+/**
+ * Ask the server which deployment it is (`CONCIERGE_ENV`) so runs started from
+ * this tab can be told apart from staging and from synthetic load. Falls back
+ * to "production" when the route is unavailable.
+ */
+export const fetchEnvironment = async (
+  ctx: Pick<ChatApiContext, "apiUrl" | "apiKey">,
+): Promise<string> => {
+  try {
+    const res = await fetch(new URL("/concierge-api/session", ctx.apiUrl), {
+      headers: ctx.apiKey ? { "X-Api-Key": ctx.apiKey } : {},
+    });
+    if (!res.ok) return "production";
+    const body = (await res.json()) as { environment?: unknown };
+    return typeof body.environment === "string" ? body.environment : "production";
+  } catch {
+    return "production";
+  }
+};
 
 export const getThreadState = (
   ctx: ChatApiContext,
@@ -98,7 +123,15 @@ export const sendMessage = (
   },
 ): AsyncGenerator<LangGraphMessagesEvent<LangChainMessage>> => {
   const { checkpointId, abortSignal, ...restConfig } = params.config ?? {};
+  const workflow = classifyLatestHumanTurn(params.messages);
   return createClient(ctx).runs.stream(params.threadId, ctx.assistantId, {
+    // Request-level tracing metadata. Indexed by LangSmith, so dashboards,
+    // run rules and per-representative quality analysis can filter on it.
+    metadata: {
+      environment: ctx.environment ?? "production",
+      ...(ctx.repId ? { user_id: ctx.repId } : {}),
+      ...(workflow ? { workflow } : {}),
+    },
     input: params.messages.length > 0 ? { messages: params.messages } : null,
     streamMode: ["messages-tuple", "values"],
     streamSubgraphs: true,

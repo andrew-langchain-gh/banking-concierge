@@ -7,6 +7,7 @@ this app extends the agent server (which already exposes `/threads`,
 - `GET  /health`               - simple liveness probe
 - `GET  /`                     - redirect to `/concierge/`
 - `GET  /concierge/`           - the built React chat UI (Vite dist/)
+- `GET  /concierge-api/session`  - deployment environment for run metadata
 - `POST /concierge-api/feedback` - record thumbs up/down on a run in LangSmith
 
 If the frontend bundle hasn't been built yet, `/concierge/*` returns a
@@ -22,6 +23,7 @@ server can build the OpenAPI spec at startup; lazy string annotations raise
 PydanticUserError("...is not fully defined").
 """
 
+import os
 import pathlib
 import uuid
 
@@ -42,19 +44,27 @@ class FeedbackRequest(BaseModel):
     comment: str | None = None
 
 
+class SessionResponse(BaseModel):
+    environment: str
+
+
+@app.get("/concierge-api/session")
+def session() -> SessionResponse:
+    """Report which deployment the chat UI is talking to, for run metadata."""
+    return SessionResponse(environment=os.getenv("CONCIERGE_ENV", "production"))
+
+
 @app.post("/concierge-api/feedback")
 def submit_feedback(body: FeedbackRequest) -> dict[str, str]:
     """Attach user thumbs up/down to the LangSmith run that produced a reply.
 
-    `score` is 1 for thumbs-up and 0 for thumbs-down. Passing `trace_id`
-    lets the SDK background the write so the request returns immediately.
+    `score` is 1 for thumbs-up and 0 for thumbs-down.
     """
     try:
         _langsmith_client.create_feedback(
             body.run_id,
             key="user_feedback",
             score=body.score,
-            trace_id=body.run_id,
             comment=body.comment,
         )
     except Exception as exc:  # noqa: BLE001 - surface a clean 502 to the client

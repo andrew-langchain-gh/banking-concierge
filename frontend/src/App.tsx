@@ -2,7 +2,7 @@ import { useState, type FC } from "react";
 import { RuntimeProvider } from "./RuntimeProvider";
 import { Composer, ThreadView } from "./components/Thread";
 import ApiKeyGate from "./components/ApiKeyGate";
-import { isLocalDev, resolveApiKey, saveApiKey } from "./lib/auth";
+import { isLocalDev, resolveApiKey, saveApiKey, saveRepId } from "./lib/auth";
 
 const Header: FC = () => (
   <header className="header-blur sticky top-0 z-30 flex items-center justify-between border-b border-[var(--border)] px-4 py-3 sm:px-6">
@@ -36,8 +36,9 @@ export default function App() {
   if (apiKey === null && !isLocalDev()) {
     return (
       <ApiKeyGate
-        onSubmit={(key) => {
+        onSubmit={(key, repId) => {
           saveApiKey(key);
+          if (repId) saveRepId(repId);
           setApiKey(key);
         }}
       />

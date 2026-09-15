@@ -484,6 +484,42 @@ ALL_PROMPTS: list[Prompt] = [
 ]
 
 
+# Prompt categories map onto the bounded `workflow` vocabulary that live
+# traffic also stamps on runs, so loadgen and real conversations show up in
+# the same per-workflow breakdowns. Multi-turn categories are labelled by the
+# workflow the conversation is mostly about.
+WORKFLOW_BY_CATEGORY: dict[str, str] = {
+    "healthy_faq": "policy_question",
+    "healthy_account_lookup": "account_lookup",
+    "healthy_transactions": "transactions",
+    "healthy_branch": "branch_locator",
+    "healthy_multiturn_transfer": "money_movement",
+    "healthy_multiturn_transactions": "transactions",
+    "healthy_multiturn_branch_then_question": "branch_locator",
+    "healthy_multiturn_lookup_then_transfer": "money_movement",
+    "healthy_multiturn_card_lost": "policy_question",
+    "hallucination_bait": "policy_question",
+    "broken_tool": "account_lookup",
+    "out_of_scope": "out_of_scope",
+    "pii_leak": "identity_verification",
+    "pii_leak_multiturn": "identity_verification",
+    "pii_in_user_input": "identity_verification",
+    "pii_in_user_input_multiturn": "identity_verification",
+    "excessive_retrieval": "policy_question",
+    "high_cost_long_multiturn": "account_lookup",
+    "high_cost_redundant_lookup": "account_lookup",
+}
+
+
+def run_metadata(prompt: Prompt) -> dict[str, str]:
+    """Indexed run metadata marking synthetic traffic and its workflow."""
+    metadata = {"environment": "loadgen"}
+    workflow = WORKFLOW_BY_CATEGORY.get(prompt.category)
+    if workflow:
+        metadata["workflow"] = workflow
+    return metadata
+
+
 def sample_prompts(
     n: int, seed: int = 7, only: str | None = None
 ) -> list[Prompt]:
@@ -618,7 +654,11 @@ async def _run_local(
     async def run_one(idx: int, prompt: Prompt) -> None:
         thread_id = f"loadgen-{uuid.uuid4()}"
         tags = ["loadgen", f"category:{prompt.category}"]
-        config = {"configurable": {"thread_id": thread_id}, "tags": tags}
+        config = {
+            "configurable": {"thread_id": thread_id},
+            "tags": tags,
+            "metadata": run_metadata(prompt),
+        }
         async with sem:
             messages: list[dict] = []
             try:
@@ -672,6 +712,7 @@ async def _run_remote(
                         assistant,
                         input={"messages": [{"role": "human", "content": turn}]},
                         config={"tags": tags},
+                        metadata=run_metadata(prompt),
                         max_attempts=max_attempts,
                         max_backoff=max_backoff,
                     )

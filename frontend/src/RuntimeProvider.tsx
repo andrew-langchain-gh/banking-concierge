@@ -1,4 +1,4 @@
-import { useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AssistantRuntimeProvider,
   getExternalStoreMessages,
@@ -12,12 +12,14 @@ import {
 } from "@assistant-ui/react-langgraph";
 import {
   createThread,
+  fetchEnvironment,
   getCheckpointId,
   getThreadState,
   sendMessage,
   submitFeedback,
   type ChatApiContext,
 } from "./lib/chatApi";
+import { resolveRepId } from "./lib/auth";
 
 type Props = {
   assistantId?: string;
@@ -70,15 +72,37 @@ export function RuntimeProvider({
   apiKey,
   children,
 }: Props) {
+  // Request-level tracing identity: which deployment served the run and
+  // which representative asked for it. `environment` comes from the server so
+  // a staging deploy reports itself without a frontend rebuild.
+  const repId = useMemo(() => resolveRepId(), []);
+  const [environment, setEnvironment] = useState("production");
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchEnvironment({ apiUrl: window.location.origin, apiKey }).then(
+      (env) => {
+        if (!cancelled) setEnvironment(env);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [apiKey]);
+
   const ctxRef = useRef<ChatApiContext>({
     apiUrl: window.location.origin,
     assistantId,
     apiKey,
+    environment,
+    repId,
   });
   ctxRef.current = {
     apiUrl: window.location.origin,
     assistantId,
     apiKey,
+    environment,
+    repId,
   };
 
   // The messages-tuple metadata map (message id -> { run_id, ... }) and the

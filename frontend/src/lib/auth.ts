@@ -17,6 +17,7 @@
  */
 
 export const API_KEY_STORAGE = "concierge:apiKey";
+export const REP_ID_STORAGE = "concierge:repId";
 
 export function resolveApiKey(): string | null {
   if (typeof window === "undefined") return null;
@@ -42,6 +43,38 @@ export function resolveApiKey(): string | null {
 export function saveApiKey(apiKey: string): void {
   try {
     window.localStorage.setItem(API_KEY_STORAGE, apiKey);
+  } catch {
+    /* private-mode browsers etc. — caller can still pass it in memory */
+  }
+}
+
+/**
+ * Which representative is driving this browser session.
+ *
+ * Resolved the same way as the API key (`?rep_id=…` → localStorage) and
+ * stamped on every run as `metadata.user_id`, so traces can be filtered and
+ * scored per representative instead of per deployment.
+ */
+export function resolveRepId(): string | null {
+  if (typeof window === "undefined") return null;
+  const url = new URL(window.location.href);
+  const fromUrl = url.searchParams.get("rep_id");
+  if (fromUrl) {
+    saveRepId(fromUrl);
+    url.searchParams.delete("rep_id");
+    window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    return fromUrl;
+  }
+  try {
+    return window.localStorage.getItem(REP_ID_STORAGE);
+  } catch {
+    return null;
+  }
+}
+
+export function saveRepId(repId: string): void {
+  try {
+    window.localStorage.setItem(REP_ID_STORAGE, repId);
   } catch {
     /* private-mode browsers etc. — caller can still pass it in memory */
   }

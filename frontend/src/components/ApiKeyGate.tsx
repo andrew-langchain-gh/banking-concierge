@@ -1,7 +1,7 @@
 import { useState, type FC, type FormEvent } from "react";
 
 type Props = {
-  onSubmit: (apiKey: string) => void;
+  onSubmit: (apiKey: string, repId: string) => void;
 };
 
 /**
@@ -14,12 +14,13 @@ type Props = {
  */
 const ApiKeyGate: FC<Props> = ({ onSubmit }) => {
   const [value, setValue] = useState("");
+  const [repId, setRepId] = useState("");
 
   const handle = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = value.trim();
     if (!trimmed) return;
-    onSubmit(trimmed);
+    onSubmit(trimmed, repId.trim());
   };
 
   return (
@@ -66,6 +67,23 @@ const ApiKeyGate: FC<Props> = ({ onSubmit }) => {
           onChange={(e) => setValue(e.target.value)}
           className="focus-glow mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 font-mono text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]"
         />
+        <label className="mt-4 block text-xs font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
+          Representative ID
+        </label>
+        <input
+          type="text"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="REP-1042"
+          value={repId}
+          onChange={(e) => setRepId(e.target.value)}
+          className="focus-glow mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-2 font-mono text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]"
+        />
+        <p className="mt-1.5 text-xs text-[var(--muted-foreground)]">
+          Traced as <code className="rounded bg-[var(--muted)] px-1 text-[10px]">user_id</code>{" "}
+          so quality can be reviewed per representative. Can also be passed as{" "}
+          <code className="rounded bg-[var(--muted)] px-1 text-[10px]">?rep_id=…</code>.
+        </p>
         <button
           type="submit"
           disabled={value.trim().length === 0}
