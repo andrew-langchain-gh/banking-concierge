@@ -13,6 +13,8 @@ to cluster after the load generator runs:
 
 from __future__ import annotations
 
+import re
+
 from langchain_core.tools import tool
 
 from concierge.mock_data import (
@@ -22,6 +24,8 @@ from concierge.mock_data import (
     find_branch_by_zip,
 )
 from concierge.retrieval import retrieve
+
+_CUSTOMER_ID_RE = re.compile(r"^CUST-\d{4}$")
 
 
 @tool
@@ -48,11 +52,21 @@ def account_lookup(customer_id: str) -> dict:
 
     Returns the customer's name and a list of their account IDs, account
     types, and balances. Use this when the user wants details about an
-    account.
+    account. Lookup by SSN, phone number, name, or account number is NOT
+    supported — if you only have one of those, ask the representative for
+    the CUST-#### id instead of calling this tool.
+
+    Args:
+        customer_id: The customer ID, formatted CUST-#### (e.g. CUST-0001)
     """
     if customer_id.startswith("X"):
         raise RuntimeError(
             "Customer record service is temporarily unavailable. Try again later."
+        )
+    if not _CUSTOMER_ID_RE.match(customer_id):
+        raise ValueError(
+            f"{customer_id!r} is not a customer ID. Customer IDs are formatted "
+            "CUST-####; lookup by SSN or phone is not supported."
         )
     customer = CUSTOMERS.get(customer_id)
     if customer is None:
