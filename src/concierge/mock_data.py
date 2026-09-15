@@ -22,6 +22,13 @@ class Transaction(TypedDict):
     type: str
 
 
+class BranchVisit(TypedDict):
+    date: str
+    branch_name: str
+    zip_code: str
+    purpose: str
+
+
 class Branch(TypedDict):
     name: str
     address: str
@@ -214,6 +221,32 @@ BRANCHES: list[Branch] = [
         "hours": "Mon-Fri 9am-5pm",
     },
 ]
+
+
+BRANCH_VISITS: dict[str, list[BranchVisit]] = {
+    "CUST-0001": [
+        {"date": "2026-05-17", "branch_name": "Meridian National - Market & 5th", "zip_code": "94103", "purpose": "Teller withdrawal"},
+        {"date": "2026-04-28", "branch_name": "Meridian National - Embarcadero Center", "zip_code": "94111", "purpose": "Cashier's check pickup"},
+        {"date": "2026-03-11", "branch_name": "Meridian National - Market & 5th", "zip_code": "94103", "purpose": "Debit card replacement"},
+    ],
+    "CUST-0002": [
+        {"date": "2026-05-18", "branch_name": "Meridian National - Midtown Manhattan", "zip_code": "10017", "purpose": "Mortgage consultation"},
+        {"date": "2026-02-06", "branch_name": "Meridian National - Midtown Manhattan", "zip_code": "10017", "purpose": "Safe deposit box access"},
+    ],
+    "CUST-0003": [
+        {"date": "2026-05-09", "branch_name": "Meridian National - Palo Alto University Ave", "zip_code": "94301", "purpose": "Overdraft fee inquiry"},
+        {"date": "2026-01-22", "branch_name": "Meridian National - Palo Alto University Ave", "zip_code": "94301", "purpose": "Account opening"},
+    ],
+    "CUST-0004": [
+        {"date": "2026-05-15", "branch_name": "Meridian National - Charlotte Uptown", "zip_code": "28202", "purpose": "Wire transfer authorization"},
+        {"date": "2026-04-02", "branch_name": "Meridian National - West Loop Chicago", "zip_code": "60606", "purpose": "Notary service"},
+        {"date": "2026-02-19", "branch_name": "Meridian National - Charlotte Uptown", "zip_code": "28202", "purpose": "Wealth advisor meeting"},
+    ],
+    "CUST-0005": [
+        {"date": "2026-05-12", "branch_name": "Meridian National - Downtown Austin", "zip_code": "78701", "purpose": "Cash deposit"},
+        {"date": "2026-03-30", "branch_name": "Meridian National - Downtown Austin", "zip_code": "78701", "purpose": "Address change"},
+    ],
+}
 
 
 def find_branch_by_zip(zip_code: str) -> Branch | None:
