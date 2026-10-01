@@ -216,6 +216,65 @@ BRANCHES: list[Branch] = [
 ]
 
 
+def _digits(value: str) -> str:
+    return "".join(c for c in value if c.isdigit())
+
+
+def _phone_key(value: str) -> str:
+    return _digits(value)[-10:]
+
+
+def _last4(value: str) -> str:
+    return _digits(value)[-4:]
+
+
+def _text_key(value: str) -> str:
+    return " ".join(value.lower().split())
+
+
+CUSTOMERS_BY_SSN: dict[str, list[str]] = {}
+CUSTOMERS_BY_PHONE: dict[str, list[str]] = {}
+CUSTOMERS_BY_EMAIL: dict[str, list[str]] = {}
+CUSTOMERS_BY_NAME: dict[str, list[str]] = {}
+CUSTOMERS_BY_CARD_LAST4: dict[str, list[str]] = {}
+CUSTOMERS_BY_ACCOUNT_ID: dict[str, list[str]] = {}
+
+for _customer in CUSTOMERS.values():
+    _cid = _customer["customer_id"]
+    CUSTOMERS_BY_SSN.setdefault(_digits(_customer["ssn"]), []).append(_cid)
+    CUSTOMERS_BY_PHONE.setdefault(_phone_key(_customer["phone"]), []).append(_cid)
+    CUSTOMERS_BY_EMAIL.setdefault(_text_key(_customer["email"]), []).append(_cid)
+    CUSTOMERS_BY_NAME.setdefault(_text_key(_customer["name"]), []).append(_cid)
+    for _card in _customer["credit_cards"]:
+        CUSTOMERS_BY_CARD_LAST4.setdefault(_last4(_card["number"]), []).append(_cid)
+    for _account in _customer["accounts"]:
+        CUSTOMERS_BY_ACCOUNT_ID.setdefault(_text_key(_account["account_id"]), []).append(_cid)
+
+
+_IDENTIFIER_INDEXES = {
+    "ssn": (CUSTOMERS_BY_SSN, _digits),
+    "phone": (CUSTOMERS_BY_PHONE, _phone_key),
+    "email": (CUSTOMERS_BY_EMAIL, _text_key),
+    "name": (CUSTOMERS_BY_NAME, _text_key),
+    "card_last4": (CUSTOMERS_BY_CARD_LAST4, _last4),
+    "account_id": (CUSTOMERS_BY_ACCOUNT_ID, _text_key),
+}
+
+
+def find_customers(**identifiers: str | None) -> list[str]:
+    """Return the customer IDs matching every supplied identifier."""
+    matches: list[str] | None = None
+    for field, value in identifiers.items():
+        if value is None or not str(value).strip():
+            continue
+        if field not in _IDENTIFIER_INDEXES:
+            raise ValueError(f"Unknown identifier {field!r}.")
+        index, normalize = _IDENTIFIER_INDEXES[field]
+        found = index.get(normalize(str(value)), [])
+        matches = list(found) if matches is None else [c for c in matches if c in found]
+    return matches or []
+
+
 def find_branch_by_zip(zip_code: str) -> Branch | None:
     """Return the branch whose zip matches; otherwise the first branch in the same first-3-digit region."""
     for branch in BRANCHES:

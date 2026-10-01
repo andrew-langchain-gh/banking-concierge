@@ -20,6 +20,7 @@ from concierge.mock_data import (
     CUSTOMERS,
     TRANSACTIONS,
     find_branch_by_zip,
+    find_customers,
 )
 from concierge.retrieval import retrieve
 
@@ -40,6 +41,49 @@ def search_banking_docs(query: str, k: int = 4) -> str:
         source = chunk.metadata.get("source", "unknown")
         blocks.append(f"[source: {source}]\n{chunk.page_content}")
     return "\n\n---\n\n".join(blocks)
+
+
+@tool
+def find_customer(
+    ssn: str | None = None,
+    phone: str | None = None,
+    email: str | None = None,
+    name: str | None = None,
+    card_last4: str | None = None,
+    account_id: str | None = None,
+) -> dict:
+    """Resolve a caller to a customer ID from an SSN, phone number, email, full name, card last four, or account number when the representative does not have a CUST-#### ID."""
+    supplied = {
+        field: value
+        for field, value in {
+            "ssn": ssn,
+            "phone": phone,
+            "email": email,
+            "name": name,
+            "card_last4": card_last4,
+            "account_id": account_id,
+        }.items()
+        if value is not None and str(value).strip()
+    }
+    if not supplied:
+        raise ValueError(
+            "Provide at least one identifier: ssn, phone, email, name, "
+            "card_last4 or account_id."
+        )
+    # Only the customer_id and name are returned: resolution must not become a
+    # second path for unmasked identifiers to re-enter the conversation.
+    matches = [
+        {"customer_id": cid, "name": CUSTOMERS[cid]["name"]}
+        for cid in find_customers(**supplied)
+    ]
+    if not matches:
+        return {
+            "matches": [],
+            "count": 0,
+            "message": "No customer matched those identifiers. Ask the representative "
+            "for another identifier rather than guessing a customer ID.",
+        }
+    return {"matches": matches, "count": len(matches)}
 
 
 @tool
@@ -131,6 +175,7 @@ def transfer_funds(from_account: str, to_account: str, amount: float) -> dict:
 
 TOOLS = [
     search_banking_docs,
+    find_customer,
     account_lookup,
     recent_transactions,
     find_branch,
