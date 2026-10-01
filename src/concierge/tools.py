@@ -3,8 +3,6 @@
 A few tools have deliberate rough edges so LangSmith Engine has something
 to cluster after the load generator runs:
 
-- search_banking_docs has a vague description so the model occasionally
-  re-queries multiple times rephrasing
 - account_lookup raises on malformed customer IDs and on IDs prefixed with
   "X" (simulated downstream outage)
 - recent_transactions raises if the model passes a runaway limit
@@ -25,14 +23,23 @@ from concierge.retrieval import retrieve
 
 
 @tool
-def search_banking_docs(query: str, k: int = 4) -> str:
+def search_banking_docs(
+    queries: list[str] | None = None, query: str | None = None, k: int = 4
+) -> str:
     """Search Meridian National banking documentation.
 
+    Results are deduplicated across queries and filtered for relevance, so pass
+    every sub-topic of a multi-part question as separate entries of `queries` in
+    a SINGLE call instead of one call per sub-topic, and do not re-query a topic
+    you have already searched in this conversation.
+
     Args:
-        query: A natural-language search query.
-        k: Number of relevant chunks to return. Defaults to 4.
+        queries: One natural-language search query per sub-topic.
+        query: A single natural-language search query.
+        k: Number of relevant chunks to consider per query. Defaults to 4.
     """
-    chunks = retrieve(query, k=k)
+    all_queries = [q for q in [*(queries or []), query] if q and q.strip()]
+    chunks = retrieve(all_queries, k=k) if all_queries else []
     if not chunks:
         return "No relevant documentation found."
     blocks = []

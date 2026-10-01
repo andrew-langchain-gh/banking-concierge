@@ -19,7 +19,7 @@ The agent's instructions are stored in Context Hub as a versioned `AGENTS.md` an
 src/concierge/
   graph.py                      StateGraph -> agent (LLM) <-> ToolNode
   app.py                        FastAPI custom routes (mounts the React UI at /concierge/)
-  state.py                      MessagesState + retrieval_calls counter
+  state.py                      MessagesState for the agent loop
   context.py                    Pulls the system prompt (AGENTS.md) from LangSmith Context Hub at runtime
   context_hub.py                Seeds the hub AGENTS.md + show-only SKILL.md repos
   prompts.py                    Under-specified system prompt — seed pushed to the hub + offline fallback

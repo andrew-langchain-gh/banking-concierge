@@ -13,6 +13,12 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 KB_DIR = Path(__file__).parent / "kb"
 
+# Cosine-similarity floor below which a chunk is filler rather than an answer,
+# and the ceiling on chunks merged across a multi-query call so a four-topic
+# request cannot cost much more than twice a single-topic one.
+SCORE_THRESHOLD = 0.3
+MAX_MERGED_CHUNKS = 8
+
 
 def _make_embeddings() -> OpenAIEmbeddings:
     """Create an OpenAIEmbeddings instance."""
@@ -46,5 +52,31 @@ def get_vector_store() -> InMemoryVectorStore:
     return InMemoryVectorStore.from_documents(chunks, embeddings)
 
 
-def retrieve(query: str, k: int = 4) -> list[Document]:
-    return get_vector_store().similarity_search(query, k=k)
+def retrieve(
+    queries: list[str] | str,
+    k: int = 4,
+    score_threshold: float = SCORE_THRESHOLD,
+    max_chunks: int = MAX_MERGED_CHUNKS,
+) -> list[Document]:
+    """Retrieve chunks for one or more queries, relevance-filtered and deduplicated."""
+    if isinstance(queries, str):
+        queries = [queries]
+    store = get_vector_store()
+    scored: list[tuple[float, Document]] = []
+    for query in queries:
+        for chunk, score in store.similarity_search_with_score(query, k=k):
+            if score >= score_threshold:
+                scored.append((score, chunk))
+    scored.sort(key=lambda pair: pair[0], reverse=True)
+
+    merged: list[Document] = []
+    seen: set[tuple[str, str]] = set()
+    for _, chunk in scored:
+        key = (chunk.metadata.get("source", ""), chunk.page_content)
+        if key in seen:
+            continue
+        seen.add(key)
+        merged.append(chunk)
+        if len(merged) >= max_chunks:
+            break
+    return merged

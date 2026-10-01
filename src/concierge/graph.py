@@ -51,17 +51,7 @@ def agent_node(state: ConciergeState) -> dict:
     model = _make_model()
     messages = [SystemMessage(content=SYSTEM_PROMPT), *state["messages"]]
     response = model.invoke(messages)
-
-    retrieval_calls = state.get("retrieval_calls", 0)
-    tool_calls = getattr(response, "tool_calls", None) or []
-    new_retrievals = sum(
-        1 for call in tool_calls if call.get("name") == "search_banking_docs"
-    )
-
-    return {
-        "messages": [response],
-        "retrieval_calls": retrieval_calls + new_retrievals,
-    }
+    return {"messages": [response]}
 
 
 def _build_graph():
