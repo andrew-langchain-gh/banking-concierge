@@ -49,6 +49,10 @@ def account_lookup(customer_id: str) -> dict:
     Returns the customer's name and a list of their account IDs, account
     types, and balances. Use this when the user wants details about an
     account.
+
+    Args:
+        customer_id: The CUST-#### id the representative provided. Must not
+            be inferred from a name, phone number, SSN, email, or card number.
     """
     if customer_id.startswith("X"):
         raise RuntimeError(
