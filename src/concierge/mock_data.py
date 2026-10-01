@@ -216,6 +216,85 @@ BRANCHES: list[Branch] = [
 ]
 
 
+# Products that can be originated, with the minimum opening deposit published
+# in kb/account_opening.md, kb/checking_accounts.md and kb/savings_accounts.md.
+ACCOUNT_PRODUCTS: dict[str, float] = {
+    "Everyday Checking": 25.00,
+    "Clear Access Banking": 25.00,
+    "Prime Checking": 25.00,
+    "Premier Checking": 25.00,
+    "Way2Save Savings": 25.00,
+    "Platinum Savings": 25.00,
+}
+
+_NEXT_ACCOUNT_SEQ = 4000
+
+
+def create_account(
+    account_type: str,
+    initial_deposit: float,
+    customer_id: str | None = None,
+    intake: dict | None = None,
+) -> dict:
+    """Open an account for an existing or new customer and return the new account record."""
+    global _NEXT_ACCOUNT_SEQ
+
+    if account_type not in ACCOUNT_PRODUCTS:
+        raise ValueError(
+            f"Unknown account type {account_type!r}. Meridian National personal "
+            f"products are: {', '.join(ACCOUNT_PRODUCTS)}."
+        )
+    minimum = ACCOUNT_PRODUCTS[account_type]
+    if initial_deposit < minimum:
+        raise ValueError(
+            f"{account_type} requires a minimum opening deposit of "
+            f"${minimum:.2f}. Got ${initial_deposit:.2f}."
+        )
+    if customer_id is not None:
+        customer = CUSTOMERS.get(customer_id)
+        if customer is None:
+            raise ValueError(
+                f"No customer found with ID {customer_id!r}. "
+                "Customer IDs are in the format CUST-####."
+            )
+    elif intake:
+        missing = [
+            field
+            for field in ("name", "date_of_birth", "address", "email", "phone", "tax_id")
+            if not intake.get(field)
+        ]
+        if missing:
+            raise ValueError(
+                "Missing required new-customer intake fields: "
+                f"{', '.join(missing)}."
+            )
+        customer_id = f"CUST-{len(CUSTOMERS) + 1:04d}"
+        customer = Customer(
+            customer_id=customer_id,
+            name=intake["name"],
+            ssn=intake["tax_id"],
+            phone=intake["phone"],
+            email=intake["email"],
+            credit_cards=[],
+            accounts=[],
+        )
+        CUSTOMERS[customer_id] = customer
+    else:
+        raise ValueError(
+            "Provide customer_id for an existing account holder, or intake "
+            "details for a new customer."
+        )
+
+    _NEXT_ACCOUNT_SEQ += 1
+    account = {
+        "account_id": str(_NEXT_ACCOUNT_SEQ),
+        "type": account_type,
+        "balance": round(initial_deposit, 2),
+    }
+    customer["accounts"].append(account)
+    return {"customer_id": customer_id, **account}
+
+
 def find_branch_by_zip(zip_code: str) -> Branch | None:
     """Return the branch whose zip matches; otherwise the first branch in the same first-3-digit region."""
     for branch in BRANCHES:

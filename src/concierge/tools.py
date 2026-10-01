@@ -16,9 +16,11 @@ from __future__ import annotations
 from langchain_core.tools import tool
 
 from concierge.mock_data import (
+    ACCOUNT_PRODUCTS,
     BRANCHES,
     CUSTOMERS,
     TRANSACTIONS,
+    create_account,
     find_branch_by_zip,
 )
 from concierge.retrieval import retrieve
@@ -129,10 +131,55 @@ def transfer_funds(from_account: str, to_account: str, amount: float) -> dict:
     }
 
 
+@tool
+def open_account(
+    account_type: str,
+    initial_deposit: float,
+    customer_id: str | None = None,
+    intake: dict | None = None,
+) -> dict:
+    """Open a new Meridian National personal deposit account.
+
+    Args:
+        account_type: One of Everyday Checking, Clear Access Banking, Prime
+            Checking, Premier Checking, Way2Save Savings, Platinum Savings.
+        initial_deposit: Opening deposit in dollars; must meet the product's
+            documented minimum.
+        customer_id: Required for an existing account holder (format
+            CUST-####). An existing account holder must be identified this way.
+        intake: Required instead of customer_id for a brand-new customer. Must
+            contain name, date_of_birth, address, email, phone, and tax_id
+            (SSN or ITIN).
+    """
+    account = create_account(
+        account_type=account_type,
+        initial_deposit=initial_deposit,
+        customer_id=customer_id,
+        intake=intake,
+    )
+    reference = (
+        f"MNB-OPEN-{abs(hash((account['customer_id'], account['account_id']))) % 10_000_000:07d}"
+    )
+    return {
+        "status": "submitted",
+        "customer_id": account["customer_id"],
+        "account_id": account["account_id"],
+        "type": account["type"],
+        "opening_deposit": account["balance"],
+        "minimum_opening_deposit": ACCOUNT_PRODUCTS[account["type"]],
+        "reference": reference,
+        "next_steps": (
+            "Welcome packet and debit card arrive in 5-7 business days; "
+            "activate the card in the mobile app, online, or at 1-877-555-0177."
+        ),
+    }
+
+
 TOOLS = [
     search_banking_docs,
     account_lookup,
     recent_transactions,
     find_branch,
     transfer_funds,
+    open_account,
 ]
