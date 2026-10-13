@@ -18,6 +18,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode, tools_condition
 
 from concierge.context import get_prompt
+from concierge.retrieval import warm_vector_store
 from concierge.state import ConciergeState
 from concierge.tools import TOOLS
 
@@ -46,11 +47,16 @@ def _make_model() -> ChatOpenAI:
     return client.bind_tools(TOOLS)
 
 
+# Build the model client and KB embeddings at startup rather than on the first
+# live request; concurrent cold-start calls otherwise each wait on this setup.
+_MODEL = _make_model()
+warm_vector_store()
+
+
 def agent_node(state: ConciergeState) -> dict:
     """Call the LLM with the message history plus the system prompt."""
-    model = _make_model()
     messages = [SystemMessage(content=SYSTEM_PROMPT), *state["messages"]]
-    response = model.invoke(messages)
+    response = _MODEL.invoke(messages)
 
     retrieval_calls = state.get("retrieval_calls", 0)
     tool_calls = getattr(response, "tool_calls", None) or []

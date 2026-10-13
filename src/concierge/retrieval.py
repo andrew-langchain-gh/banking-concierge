@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import logging
 import os
-from functools import lru_cache
+import threading
 from pathlib import Path
 
 from langchain_core.documents import Document
@@ -12,6 +13,8 @@ from langchain_openai import OpenAIEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 KB_DIR = Path(__file__).parent / "kb"
+
+logger = logging.getLogger(__name__)
 
 
 def _make_embeddings() -> OpenAIEmbeddings:
@@ -37,13 +40,35 @@ def _load_kb_documents() -> list[Document]:
     return docs
 
 
-@lru_cache(maxsize=1)
-def get_vector_store() -> InMemoryVectorStore:
+def _build_vector_store() -> InMemoryVectorStore:
     docs = _load_kb_documents()
     splitter = RecursiveCharacterTextSplitter(chunk_size=600, chunk_overlap=80)
     chunks = splitter.split_documents(docs)
     embeddings = _make_embeddings()
     return InMemoryVectorStore.from_documents(chunks, embeddings)
+
+
+# Embedding the KB takes seconds, so concurrent first callers must share one
+# build instead of each paying for (and racing) their own.
+_vector_store: InMemoryVectorStore | None = None
+_vector_store_lock = threading.Lock()
+
+
+def get_vector_store() -> InMemoryVectorStore:
+    global _vector_store
+    if _vector_store is None:
+        with _vector_store_lock:
+            if _vector_store is None:
+                _vector_store = _build_vector_store()
+    return _vector_store
+
+
+def warm_vector_store() -> None:
+    """Build the vector store ahead of the first request, deferring to lazy build on failure."""
+    try:
+        get_vector_store()
+    except Exception:
+        logger.exception("Vector store warm-up failed; will build on first retrieval")
 
 
 def retrieve(query: str, k: int = 4) -> list[Document]:
