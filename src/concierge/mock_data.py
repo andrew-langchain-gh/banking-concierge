@@ -114,6 +114,13 @@ CUSTOMERS: dict[str, Customer] = {
 }
 
 
+ACCOUNTS: dict[str, tuple[str, dict]] = {
+    account["account_id"]: (customer_id, account)
+    for customer_id, customer in CUSTOMERS.items()
+    for account in customer["accounts"]
+}
+
+
 TRANSACTIONS: dict[str, list[Transaction]] = {
     "CUST-0001": [
         {"date": "2026-05-19", "description": "TRADER JOE'S", "amount": -52.18, "type": "debit"},

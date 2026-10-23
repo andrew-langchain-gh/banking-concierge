@@ -16,6 +16,7 @@ from __future__ import annotations
 from langchain_core.tools import tool
 
 from concierge.mock_data import (
+    ACCOUNTS,
     BRANCHES,
     CUSTOMERS,
     TRANSACTIONS,
@@ -112,12 +113,23 @@ def transfer_funds(from_account: str, to_account: str, amount: float) -> dict:
     """Initiate a transfer between two Meridian National accounts owned by the same customer.
 
     Args:
-        from_account: The source account ID.
-        to_account: The destination account ID.
-        amount: The dollar amount to transfer.
+        from_account: The source account ID; must exist and have a balance covering the amount.
+        to_account: The destination account ID; must be a different account owned by the same customer.
+        amount: The dollar amount to transfer; must be positive.
     """
     if amount <= 0:
         raise ValueError("amount must be positive")
+    if from_account == to_account:
+        raise ValueError("Source and destination accounts must be different")
+    for account_id in (from_account, to_account):
+        if account_id not in ACCOUNTS:
+            raise ValueError(f"Unknown account: {account_id}")
+    from_owner, source = ACCOUNTS[from_account]
+    to_owner, _ = ACCOUNTS[to_account]
+    if from_owner != to_owner:
+        raise ValueError("Accounts belong to different customers")
+    if amount > source["balance"]:
+        raise ValueError("Insufficient funds")
     confirmation = f"MNB-XFER-{abs(hash((from_account, to_account, amount))) % 10_000_000:07d}"
     return {
         "status": "submitted",
