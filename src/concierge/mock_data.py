@@ -216,13 +216,12 @@ BRANCHES: list[Branch] = [
 ]
 
 
-def find_branch_by_zip(zip_code: str) -> Branch | None:
-    """Return the branch whose zip matches; otherwise the first branch in the same first-3-digit region."""
-    for branch in BRANCHES:
-        if branch["zip_code"] == zip_code:
-            return branch
-    prefix = zip_code[:3]
-    for branch in BRANCHES:
-        if branch["zip_code"].startswith(prefix):
-            return branch
-    return None
+def find_branches_near(zip_code: str) -> list[Branch]:
+    """Return every branch with a matching zip, then every other branch in the same first-3-digit region."""
+    exact = [b for b in BRANCHES if b["zip_code"] == zip_code]
+    regional = [
+        b
+        for b in BRANCHES
+        if b["zip_code"] != zip_code and b["zip_code"].startswith(zip_code[:3])
+    ]
+    return exact + regional

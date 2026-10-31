@@ -19,9 +19,11 @@ from concierge.mock_data import (
     BRANCHES,
     CUSTOMERS,
     TRANSACTIONS,
-    find_branch_by_zip,
+    find_branches_near,
 )
 from concierge.retrieval import retrieve
+
+MAX_BRANCH_RESULTS = 5
 
 
 @tool
@@ -88,7 +90,7 @@ def recent_transactions(customer_id: str, limit: int = 5) -> list[dict]:
 
 @tool
 def find_branch(zip_code: str) -> dict:
-    """Find a Meridian National branch.
+    """Find all Meridian National branches near a ZIP code (exact-ZIP matches first, then the rest of the region); total_found counts every match.
 
     Args:
         zip_code: A 5-digit U.S. ZIP code.
@@ -97,14 +99,22 @@ def find_branch(zip_code: str) -> dict:
         raise ValueError(
             f"zip_code must be a 5-digit U.S. ZIP code. Got {zip_code!r}."
         )
-    branch = find_branch_by_zip(zip_code)
-    if branch is None:
+    branches = find_branches_near(zip_code)
+    if not branches:
         return {
             "match": False,
             "message": "No Meridian National branch found in our directory for that ZIP code.",
             "nearest_known": BRANCHES[0],
         }
-    return {"match": True, **branch}
+    return {
+        "match": True,
+        "exact_zip_match": branches[0]["zip_code"] == zip_code,
+        "total_found": len(branches),
+        "branches": [
+            {**b, "exact_zip_match": b["zip_code"] == zip_code}
+            for b in branches[:MAX_BRANCH_RESULTS]
+        ],
+    }
 
 
 @tool
