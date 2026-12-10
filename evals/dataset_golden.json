@@ -1,6 +1,6 @@
 {
   "name": "banking-concierge-golden",
-  "description": "Golden examples for the Meridian National Customer Service Concierge demo. One example per intent class (FAQ retrieval, account lookup, transactions, branch, transfer, multi-step, out-of-scope).",
+  "description": "Golden examples for the Meridian National Customer Service Concierge demo. One example per intent class (FAQ retrieval, tier comparison, account lookup, transactions, branch, transfer, multi-step, out-of-scope).",
   "examples": [
     {
       "inputs": {
@@ -19,6 +19,25 @@
       },
       "metadata": {
         "intent": "faq_retrieval"
+      }
+    },
+    {
+      "inputs": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Compare the overdraft fees, monthly fees, and wire transfer fees across all checking tiers."
+          }
+        ]
+      },
+      "outputs": {
+        "reference_answer": "Everyday Checking: $10 monthly fee (waivable); $35 overdraft fee per item, maximum 3 per business day. Clear Access Banking: $5 monthly fee (waived for primary owners aged 13-24); no overdraft fees because it is a checkless account. Prime Checking: $25 monthly fee (waived with a $20,000 combined balance); $35 overdraft fee per item; incoming domestic ($15) and international ($16) wire fees waived. Premier Checking: $35 monthly fee (waived with a $250,000 combined balance); $35 overdraft fee per item; incoming domestic and international wire fees waived. Outgoing wires cost $25 domestic online, $30 domestic in-branch, and $45 international in-branch in U.S. dollars on every tier.",
+        "expected_tools": [
+          "search_banking_docs"
+        ]
+      },
+      "metadata": {
+        "intent": "tier_comparison"
       }
     },
     {

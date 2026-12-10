@@ -2,7 +2,7 @@
 
 Pick the dataset by name (required) — `golden`, `pii`, or `hallucinations`:
 
-    uv run python evals/run_experiment.py golden          # 7-example regression suite
+    uv run python evals/run_experiment.py golden          # 8-example regression suite
     uv run python evals/run_experiment.py hallucinations  # Engine "fabricated facts" dataset
     uv run python evals/run_experiment.py pii             # Engine PII-leak dataset
 
@@ -82,7 +82,7 @@ DATASETS = {
 
 EXAMPLES = """\
 examples:
-  uv run python evals/run_experiment.py golden          # 7-example golden suite
+  uv run python evals/run_experiment.py golden          # 8-example golden suite
   uv run python evals/run_experiment.py hallucinations  # Engine "fabricated facts" dataset
   uv run python evals/run_experiment.py pii             # Engine PII-leak dataset
 """
